@@ -1,39 +1,40 @@
-import { GoogleGenAI } from '@google/genai';
+// A chave da IA fica só no servidor (função /api/regras na Vercel).
+// Antes ela ia junto com o site e qualquer pessoa podia copiá-la.
 
-const genAI = new GoogleGenAI({
-  apiKey: process.env.REACT_APP_GEMINI_API_KEY
-});
+const REGRAS_PADRAO = [
+  '🎁 Nada de presente "reciclado" daquele amigo secreto de 2019!',
+  '🤐 Quem contar quem tirou antes da hora paga a sobremesa.',
+  '🧾 Respeite o valor combinado: nem pão-duro, nem exibido.',
+  '🎀 Embrulho caprichado vale pontos extras na fofoca da família.',
+  '🕵️ Pode dar dicas falsas para confundir todo mundo, faz parte!',
+  '😂 Antes de entregar, faça um discurso dramático sobre o seu amigo.',
+  '🍫 Chocolate sozinho não é presente, é aperitivo.',
+  '📸 Foto de todo mundo com o presente no final é obrigatória.'
+];
 
-export const generateRules = async (title, priceLimit, additionalInfo = '') => {
+export const regrasPadrao = (titulo, valorLimite, informacoesAdicionais = '') => {
+  const valor = parseInt(valorLimite, 10);
+  const linhas = [...REGRAS_PADRAO].sort(() => Math.random() - 0.5).slice(0, 4);
+  let texto = `🎄 *${titulo}* 🎄\n\n`;
+  texto += valor > 0 ? `💰 Valor máximo: *R$ ${valor}*\n\n` : '💰 Sem limite de valor, mas com bom senso!\n\n';
+  texto += linhas.join('\n');
+  if (informacoesAdicionais) texto += `\n\n📌 _${informacoesAdicionais}_`;
+  return texto;
+};
+
+export const generateRules = async (titulo, valorLimite, informacoesAdicionais = '') => {
   try {
-    const valorTexto = parseInt(priceLimit) === 0
-      ? "sem limite de valor definido"
-      : `valor limite de presente de R$ ${priceLimit}`;
-
-    const infoAdicional = additionalInfo
-      ? `\nConsiderações especiais: ${additionalInfo}`
-      : '';
-
-    const prompt = `Gere um texto divertido e engraçado em português para um amigo secreto com o título "${title}" e ${valorTexto}.${infoAdicional}
-
-    IMPORTANTE: O texto será enviado pelo WhatsApp, então use APENAS a formatação do WhatsApp:
-    - Use *texto* para negrito
-    - Use _texto_ para itálico
-    - NÃO use ## ou ### para títulos
-    - NÃO use ** para negrito
-    - NÃO use markdown
-
-    O texto deve incluir algumas regras criativas e bem-humoradas sobre a troca de presentes, incorporando as considerações especiais se fornecidas.
-    Mantenha o texto conciso, com no máximo 4 parágrafos curtos.`;
-
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt
+    const resposta = await fetch('/api/regras', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titulo, valorLimite, informacoesAdicionais })
     });
-
-    return result.text;
-  } catch (error) {
-    console.error('Erro ao gerar regras:', error);
-    return 'Não foi possível gerar as regras personalizadas. Use as regras padrão.';
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const { texto } = await resposta.json();
+    if (!texto) throw new Error('Resposta vazia');
+    return texto;
+  } catch (erro) {
+    console.warn('IA indisponível, usando regras padrão:', erro);
+    return regrasPadrao(titulo, valorLimite, informacoesAdicionais);
   }
 };
