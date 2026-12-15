@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateRules } from '../services/geminiService';
+import { generateRules } from '../services/regrasService';
 import {
   Container,
   Title,
@@ -24,6 +24,16 @@ const HelpText = styled.span`
   display: block;
 `;
 
+const GroupTag = styled.span`
+  background: #e8f5e9;
+  color: #2e7d32;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 8px;
+`;
+
 const RemoveButton = styled.button`
   background: #e74c3c;
   color: white;
@@ -41,22 +51,56 @@ const RemoveButton = styled.button`
   }
 `;
 
+const lerRascunho = () => {
+  try {
+    return JSON.parse(localStorage.getItem('dadosSorteio') || '{}');
+  } catch {
+    return {};
+  }
+};
+
 function Registro() {
+  const [rascunho] = useState(lerRascunho);
   const [nome, setNome] = useState('');
-  const [participantes, setParticipantes] = useState([]);
-  const [titulo, setTitulo] = useState('Amigo Secreto de Natal');
-  const [valorLimite, setValorLimite] = useState('');
-  const [regrasPersonalizadas, setRegrasPersonalizadas] = useState('');
+  const [grupo, setGrupo] = useState('');
+  const [participantes, setParticipantes] = useState(rascunho.participantes || []);
+  const [titulo, setTitulo] = useState(rascunho.titulo || 'Amigo Secreto de Natal');
+  const [valorLimite, setValorLimite] = useState(rascunho.valorLimite ?? '');
+  const [dataEvento, setDataEvento] = useState(rascunho.dataEvento || '');
+  const [regrasPersonalizadas, setRegrasPersonalizadas] = useState(rascunho.regras || '');
   const [carregandoRegras, setCarregandoRegras] = useState(false);
-  const [informacoesAdicionais, setInformacoesAdicionais] = useState('');
+  const [informacoesAdicionais, setInformacoesAdicionais] = useState(rascunho.informacoesAdicionais || '');
   const navigate = useNavigate();
+
+  // Guarda o rascunho para não perder nada se a página for recarregada.
+  useEffect(() => {
+    localStorage.setItem('dadosSorteio', JSON.stringify({
+      titulo,
+      valorLimite,
+      dataEvento,
+      regras: regrasPersonalizadas,
+      informacoesAdicionais,
+      participantes
+    }));
+  }, [titulo, valorLimite, dataEvento, regrasPersonalizadas, informacoesAdicionais, participantes]);
 
   const adicionarParticipante = (e) => {
     e.preventDefault();
-    if (nome.trim()) {
-      const novoParticipante = { nome: nome.trim() };
-      setParticipantes([...participantes, novoParticipante]);
-      setNome('');
+    const nomeLimpo = nome.trim();
+    if (!nomeLimpo) return;
+    if (participantes.some((p) => p.nome.toLowerCase() === nomeLimpo.toLowerCase())) {
+      alert(`${nomeLimpo} já está na lista. Use um sobrenome ou apelido para diferenciar.`);
+      return;
+    }
+    setParticipantes([...participantes, { nome: nomeLimpo, grupo: grupo.trim() }]);
+    setNome('');
+    setGrupo('');
+  };
+
+  const limparTudo = () => {
+    if (window.confirm('Apagar todos os participantes e começar de novo?')) {
+      setParticipantes([]);
+      setRegrasPersonalizadas('');
     }
   };
 
@@ -87,13 +131,6 @@ function Registro() {
       return;
     }
 
-    const dadosSorteio = {
-      titulo,
-      valorLimite,
-      regras: regrasPersonalizadas,
-      participantes
-    };
-    localStorage.setItem('dadosSorteio', JSON.stringify(dadosSorteio));
     navigate('/sorteio');
   };
 
@@ -130,6 +167,16 @@ function Registro() {
         </InputGroup>
 
         <InputGroup>
+          <label htmlFor="data">Data da Troca de Presentes (opcional)</label>
+          <Input
+            id="data"
+            type="date"
+            value={dataEvento}
+            onChange={(e) => setDataEvento(e.target.value)}
+          />
+        </InputGroup>
+
+        <InputGroup>
           <label htmlFor="info">Informações Adicionais (opcional)</label>
           <Input
             id="info"
@@ -147,7 +194,7 @@ function Registro() {
           disabled={carregandoRegras}
           secondary
         >
-          {carregandoRegras ? '⏳ Gerando...' : '✨ Gerar Regras com IA'}
+          {carregandoRegras ? '⏳ Gerando...' : regrasPersonalizadas ? '🔄 Gerar Outras Regras' : '✨ Gerar Regras com IA'}
         </Button>
 
         {carregandoRegras && <LoadingSpinner />}
@@ -186,6 +233,23 @@ function Registro() {
               required
             />
           </InputGroup>
+          <InputGroup>
+            <label htmlFor="grupo">Grupo (opcional)</label>
+            <Input
+              id="grupo"
+              type="text"
+              placeholder="Ex: Casal Silva, Família Souza"
+              value={grupo}
+              onChange={(e) => setGrupo(e.target.value)}
+              list="grupos-existentes"
+            />
+            <datalist id="grupos-existentes">
+              {[...new Set(participantes.map((p) => p.grupo).filter(Boolean))].map((g) => (
+                <option key={g} value={g} />
+              ))}
+            </datalist>
+            <HelpText>Pessoas do mesmo grupo não tiram umas às outras (bom para casais)</HelpText>
+          </InputGroup>
           <Button type="submit">🎁 Adicionar Participante</Button>
         </form>
 
@@ -200,6 +264,7 @@ function Registro() {
                   <div className="participant-name">
                     <span className="icon">🎁</span>
                     {p.nome}
+                    {p.grupo && <GroupTag>{p.grupo}</GroupTag>}
                   </div>
                   <RemoveButton onClick={() => removerParticipante(index)}>
                     🗑️ Remover
@@ -207,6 +272,9 @@ function Registro() {
                 </ListItem>
               ))}
             </ListContainer>
+            <Button type="button" onClick={limparTudo} secondary>
+              🧹 Limpar Lista
+            </Button>
           </>
         )}
       </Section>

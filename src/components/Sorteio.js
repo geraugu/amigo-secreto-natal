@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { v4 as uuidv4 } from 'uuid';
-import { salvarSorteio } from '../services/sorteioService';
+import { sortear, codificarResultado, gerarLink } from '../services/sorteioService';
 import {
   Container,
   Title,
@@ -11,8 +10,7 @@ import {
   SmallButton,
   ListContainer,
   ListItem,
-  SuccessBox,
-  LoadingSpinner
+  SuccessBox
 } from '../styles/Components';
 import styled from 'styled-components';
 
@@ -103,18 +101,43 @@ const RulesDisplay = styled.div`
   }
 `;
 
+const formatarData = (data) => {
+  if (!data) return '';
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+};
+
+const limparFormatacao = (texto) => {
+  if (!texto) return '';
+  return texto
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '*$1*')
+    .replace(/__(.*?)__/g, '*$1*')
+    .replace(/`(.*?)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
 function Sorteio() {
   const [participantes, setParticipantes] = useState([]);
   const [resultadoSorteio, setResultadoSorteio] = useState([]);
   const [sorteioRealizado, setSorteioRealizado] = useState(false);
   const [copiado, setCopiado] = useState({});
-  const [salvando, setSalvando] = useState(false);
+  const [enviado, setEnviado] = useState({});
   const [dadosSorteio, setDadosSorteio] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
+    const ultimo = JSON.parse(localStorage.getItem('ultimoSorteio') || 'null');
     const dadosArmazenados = JSON.parse(localStorage.getItem('dadosSorteio') || '{}');
-    if (dadosArmazenados.participantes) {
+    if (ultimo && JSON.stringify(ultimo.participantes) === JSON.stringify(dadosArmazenados.participantes)) {
+      // Mostra de novo o último sorteio, para não perder os links se a página recarregar.
+      setDadosSorteio(ultimo.dados);
+      setParticipantes(ultimo.participantes);
+      setResultadoSorteio(ultimo.resultado);
+      setSorteioRealizado(true);
+    } else if (dadosArmazenados.participantes?.length >= 2) {
       setParticipantes(dadosArmazenados.participantes);
       setDadosSorteio(dadosArmazenados);
     } else {
@@ -122,75 +145,70 @@ function Sorteio() {
     }
   }, [navigate]);
 
-  const realizarSorteioSecreto = async () => {
-    setSalvando(true);
-    try {
-      const participantesEmbaralhados = [...participantes];
-      for (let i = participantesEmbaralhados.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [participantesEmbaralhados[i], participantesEmbaralhados[j]] =
-        [participantesEmbaralhados[j], participantesEmbaralhados[i]];
-      }
+  const realizarSorteioSecreto = () => {
+    const sorteio = sortear(participantes);
+    if (!sorteio) {
+      alert('Não foi possível sortear com esses grupos: há gente demais no mesmo grupo. Ajuste os grupos e tente de novo.');
+      return;
+    }
 
-      const resultado = participantesEmbaralhados.map((participante, index) => ({
-        ...participante,
-        amigoSecreto: participantesEmbaralhados[(index + 1) % participantesEmbaralhados.length],
-        hash: uuidv4()
-      }));
+    const resultado = sorteio.map((p) => ({
+      nome: p.nome,
+      codigo: codificarResultado({
+        v: 1,
+        t: dadosSorteio.titulo,
+        n: p.nome,
+        a: p.amigoSecreto.nome,
+        l: dadosSorteio.valorLimite,
+        d: dadosSorteio.dataEvento || ''
+      })
+    }));
 
-      await salvarSorteio({
-        ...dadosSorteio,
-        resultados: resultado
-      });
+    localStorage.setItem('ultimoSorteio', JSON.stringify({ dados: dadosSorteio, participantes, resultado }));
+    setResultadoSorteio(resultado);
+    setSorteioRealizado(true);
+  };
 
-      setResultadoSorteio(resultado);
-      setSorteioRealizado(true);
-    } catch (error) {
-      alert('Erro ao realizar o sorteio. Por favor, tente novamente.');
-      console.error(error);
-    } finally {
-      setSalvando(false);
+  const refazerSorteio = () => {
+    if (window.confirm('Fazer um novo sorteio? Os links já enviados deixam de valer, mande os novos para todo mundo.')) {
+      localStorage.removeItem('ultimoSorteio');
+      setSorteioRealizado(false);
+      setResultadoSorteio([]);
+      setCopiado({});
+      setEnviado({});
     }
   };
 
-  const copiarInformacoes = async (participante, index) => {
-    const baseUrl = window.location.origin + '/amigo-secreto-natal/#';
-    const link = `${baseUrl}/resultado/${participante.hash}`;
-
-    const limparFormatacao = (texto) => {
-      if (!texto) return '';
-      return texto
-        .replace(/^#{1,6}\s+/gm, '')
-        .replace(/\*\*(.*?)\*\*/g, '*$1*')
-        .replace(/__(.*?)__/g, '*$1*')
-        .replace(/`(.*?)`/g, '$1')
-        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-    };
-
-    let textoCopiar = `🎄 *${dadosSorteio.titulo}* 🎅\n\nO amigo secreto do *${participante.nome}* é o ${link}\n\n`;
-
-    if (dadosSorteio.regras) {
-      textoCopiar += `📜 *Regras do Amigo Secreto:*\n`;
-      textoCopiar += `💰 ${parseInt(dadosSorteio.valorLimite) === 0 ? 'Sem limite de valor para o presente' : `Valor máximo: R$ ${dadosSorteio.valorLimite}`}\n\n`;
-      textoCopiar += limparFormatacao(dadosSorteio.regras);
+  const montarMensagem = (participante) => {
+    const link = gerarLink(participante.codigo);
+    let texto = `🎄 *${dadosSorteio.titulo}* 🎅\n\nOi, *${participante.nome}*! Abra o link para descobrir quem você tirou no amigo secreto:\n${link}\n\n`;
+    if (dadosSorteio.dataEvento) {
+      texto += `📅 Troca de presentes: *${formatarData(dadosSorteio.dataEvento)}*\n`;
     }
+    const valor = parseInt(dadosSorteio.valorLimite, 10);
+    texto += `💰 ${valor > 0 ? `Valor máximo: R$ ${valor}` : 'Sem limite de valor para o presente'}\n\n`;
+    if (dadosSorteio.regras) {
+      texto += `📜 *Regras do Amigo Secreto:*\n${limparFormatacao(dadosSorteio.regras)}`;
+    }
+    return texto.trim();
+  };
 
+  const copiarInformacoes = async (participante, index) => {
     try {
-      await navigator.clipboard.writeText(textoCopiar);
+      await navigator.clipboard.writeText(montarMensagem(participante));
       setCopiado(prev => ({ ...prev, [index]: true }));
-
-      setTimeout(() => {
-        setCopiado(prev => ({ ...prev, [index]: false }));
-      }, 2000);
+      setTimeout(() => setCopiado(prev => ({ ...prev, [index]: false })), 2000);
     } catch (err) {
       alert('Erro ao copiar. Tente selecionar e copiar manualmente.');
     }
   };
 
+  const enviarWhatsApp = (participante, index) => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(montarMensagem(participante))}`, '_blank');
+    setEnviado(prev => ({ ...prev, [index]: true }));
+  };
+
   if (sorteioRealizado) {
-    const baseUrl = window.location.origin + '/amigo-secreto-natal/#';
 
     return (
       <Container>
@@ -203,11 +221,11 @@ function Sorteio() {
           <RulesDisplay>
             <h3>📜 Regras do Amigo Secreto</h3>
             <div className="value-info">
-              💰 {parseInt(dadosSorteio.valorLimite) === 0
+              💰 {!(parseInt(dadosSorteio.valorLimite, 10) > 0)
                 ? 'Sem limite de valor para o presente'
                 : `Valor máximo: R$ ${dadosSorteio.valorLimite}`}
             </div>
-            <p>{dadosSorteio.regras}</p>
+            <p style={{ whiteSpace: 'pre-line' }}>{dadosSorteio.regras}</p>
           </RulesDisplay>
         )}
 
@@ -215,6 +233,7 @@ function Sorteio() {
           <SubTitle>📧 Links para Compartilhar</SubTitle>
           <p style={{ textAlign: 'center', color: '#666', marginBottom: '20px' }}>
             Envie o link individual para cada participante. Cada pessoa verá apenas seu próprio amigo secreto!
+            Não abra os links dos outros para não estragar a surpresa 😉
           </p>
 
           <ListContainer>
@@ -224,22 +243,29 @@ function Sorteio() {
                   <div className="participant-name">
                     <span className="icon">🎁</span>
                     <strong>{participante.nome}</strong>
+                    {enviado[index] && <span style={{ marginLeft: 8, color: '#2e7d32' }}>✓ enviado</span>}
                   </div>
-                  <LinkText>
-                    {`${baseUrl}/resultado/${participante.hash}`}
-                  </LinkText>
+                  <LinkText>{gerarLink(participante.codigo)}</LinkText>
                 </div>
-                <SmallButton
-                  onClick={() => copiarInformacoes(participante, index)}
-                  disabled={copiado[index]}
-                  success={copiado[index]}
-                >
-                  {copiado[index] ? '✓ Copiado!' : '📋 Copiar'}
-                </SmallButton>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <SmallButton onClick={() => enviarWhatsApp(participante, index)} success>
+                    💬 WhatsApp
+                  </SmallButton>
+                  <SmallButton
+                    onClick={() => copiarInformacoes(participante, index)}
+                    disabled={copiado[index]}
+                  >
+                    {copiado[index] ? '✓ Copiado!' : '📋 Copiar'}
+                  </SmallButton>
+                </div>
               </ListItem>
             ))}
           </ListContainer>
         </Section>
+
+        <Button onClick={refazerSorteio} secondary>
+          🔁 Refazer Sorteio
+        </Button>
 
         <Button onClick={() => navigate('/')}>
           🏠 Voltar para o Início
@@ -258,25 +284,14 @@ function Sorteio() {
         <ParticipantGrid>
           {participantes.map((p, index) => (
             <ParticipantChip key={index}>
-              {p.nome}
+              {p.nome}{p.grupo ? ` (${p.grupo})` : ''}
             </ParticipantChip>
           ))}
         </ParticipantGrid>
       </ParticipantBox>
 
-      {salvando && (
-        <div style={{ textAlign: 'center', margin: '20px 0' }}>
-          <LoadingSpinner />
-          <p style={{ color: '#666', marginTop: '10px' }}>Realizando o sorteio...</p>
-        </div>
-      )}
-
-      <Button
-        onClick={realizarSorteioSecreto}
-        disabled={salvando}
-        success
-      >
-        {salvando ? '⏳ Realizando Sorteio...' : '🎁 Realizar Sorteio Secreto!'}
+      <Button onClick={realizarSorteioSecreto} success>
+        🎁 Realizar Sorteio Secreto!
       </Button>
 
       <Button onClick={() => navigate('/')} secondary>

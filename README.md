@@ -20,21 +20,19 @@ Uma aplicação web moderna para organizar sorteios de Amigo Secreto de forma f�
   - Garante que ninguém tire a si mesmo
   - Gera links únicos para cada participante
 
-- **Compartilhamento Seguro**
-  - Links individuais e únicos para cada participante
-  - Botão de cópia rápida para nome e link
-  - Inclui regras e valor do presente no resultado
-  - Acesso ao resultado de qualquer dispositivo
+- **Grupos / casais**
+  - Pessoas do mesmo grupo não tiram umas às outras
 
-- **Armazenamento em Nuvem**
-  - Dados salvos com segurança no Firebase
-  - Resultados acessíveis a qualquer momento
-  - Não depende do navegador ou dispositivo original
+- **Compartilhamento**
+  - Botão para enviar direto pelo WhatsApp ou copiar a mensagem
+  - O resultado vai dentro do próprio link (ofuscado), sem banco de dados
+  - O participante toca para revelar o nome
+  - Os links ficam salvos no navegador de quem organizou, mesmo recarregando a página
 
 ## 🚀 Como Usar
 
 1. **Acesse a Aplicação**
-   - Visite: [https://amigosecreto-2e997.web.app](https://amigosecreto-2e997.web.app)
+   - Hospedada na Vercel (veja o link do projeto na Vercel)
 
 2. **Configure seu Amigo Secreto**
    - Defina um título especial para o evento
@@ -69,42 +67,41 @@ Uma aplicação web moderna para organizar sorteios de Amigo Secreto de forma f�
    npm install
    ```
 
-3. Configure as variáveis de ambiente
-   - Copie o arquivo `.env.example` para `.env`
-   - Preencha com suas credenciais:
-     - Firebase config (apiKey, authDomain, etc.)
-     - Google Gemini API Key
+3. (Opcional) Para a geração de regras com IA, defina `DEEPSEEK_API_KEY` nas variáveis de
+   ambiente do projeto na Vercel. A chave fica só no servidor (`api/regras.js`).
+   Sem ela, o site usa regras padrão.
 
 4. Execute o projeto
    ```bash
-   npm start
+   npm start          # só o site
+   npx vercel dev     # site + função de IA
    ```
 
-5. Para fazer deploy no Firebase
-   ```bash
-   npm run build
-   firebase deploy
-   ```
+5. Deploy: cada push na `master` é publicado automaticamente pela Vercel.
 
 ## 🛠️ Tecnologias Utilizadas
 
 - **React.js** - Framework JavaScript
-- **Firebase** - Backend e Hosting
-  - Firestore - Banco de dados NoSQL
-  - Firebase Hosting - Hospedagem da aplicação
+- **Vercel** - Hospedagem e função serverless da IA
 - **React Router** - Navegação entre páginas
 - **Styled Components** - Estilização CSS-in-JS
-- **Google Gemini AI** (gemini-2.5-flash) - Geração de regras com IA
-- **UUID** - Geração de identificadores únicos
+- **DeepSeek** (deepseek-flash) - Geração de regras com IA, chamada pelo servidor
 
 ## 🔒 Privacidade e Segurança
 
-- Apenas nomes são armazenados
-- Links únicos e seguros
+- Nenhum dado é guardado em servidor: o resultado vai no link de cada pessoa
+- A chave da IA nunca é enviada ao navegador
 - Sem necessidade de login
-- Dados protegidos no Firebase
 
 ## 🆕 Atualizações Recentes
+
+### v2.0.0 (Dez 2026)
+- 🚚 Saída do Firebase para a Vercel
+- 🤖 Regras com IA agora usam o DeepSeek, chamado só pelo servidor
+- 🔐 Chave da IA fora do site público. Antes ela ia junto com o site e foi usada por terceiros, o que levou o Google a suspender o projeto
+- 🗄️ Sem banco de dados: antes, abrir qualquer link baixava os sorteios de todo mundo
+- 👫 Grupos para casais não se tirarem
+- 💬 Envio direto pelo WhatsApp, data da troca, revelar ao tocar, rascunho salvo
 
 ### v1.1.0 (Nov 2025)
 - ✨ **Migração para novo SDK da Google**: Atualizado de `@google/generative-ai` para `@google/genai` (v1.30.0)

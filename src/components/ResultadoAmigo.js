@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { buscarResultadoPorHash } from '../services/sorteioService';
+import { decodificarResultado } from '../services/sorteioService';
 import {
   Container,
   Title,
-  SubTitle,
   Section,
-  LoadingSpinner,
   InfoBox
 } from '../styles/Components';
 import styled from 'styled-components';
@@ -98,6 +96,19 @@ const RulesSection = styled(Section)`
   }
 `;
 
+const RevealButton = styled.button`
+  background: white;
+  color: #b21f1f;
+  border: none;
+  border-radius: 12px;
+  padding: 16px 28px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 15px 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+`;
+
 const ErrorBox = styled.div`
   background: #f8d7da;
   border: 2px solid #f5c6cb;
@@ -117,43 +128,19 @@ const ErrorBox = styled.div`
   }
 `;
 
+const formatarData = (data) => {
+  if (!data) return '';
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+};
+
 function ResultadoAmigo() {
-  const [amigoSecreto, setAmigoSecreto] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState(null);
-  const [dadosSorteio, setDadosSorteio] = useState(null);
-  const { hash } = useParams();
-
-  useEffect(() => {
-    const buscarAmigo = async () => {
-      try {
-        const resultado = await buscarResultadoPorHash(hash);
-        if (resultado) {
-          setAmigoSecreto(resultado.amigoSecreto);
-          setDadosSorteio(resultado.dadosSorteio);
-        } else {
-          setErro('Resultado não encontrado');
-        }
-      } catch (error) {
-        console.error('Erro ao buscar resultado:', error);
-        setErro('Erro ao buscar o resultado');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    buscarAmigo();
-  }, [hash]);
-
-  if (loading) {
-    return (
-      <Container>
-        <Title>🎄 Amigo Secreto 🎅</Title>
-        <SubTitle>Carregando seu amigo secreto...</SubTitle>
-        <LoadingSpinner />
-      </Container>
-    );
-  }
+  const { codigo } = useParams();
+  const [revelado, setRevelado] = useState(false);
+  const resultado = decodificarResultado(codigo);
+  const erro = resultado?.a ? null : 'Link inválido ou incompleto';
+  const amigoSecreto = resultado?.a;
+  const dadosSorteio = resultado && { titulo: resultado.t, valorLimite: resultado.l, dataEvento: resultado.d, nome: resultado.n };
 
   if (erro || !amigoSecreto) {
     return (
@@ -175,28 +162,28 @@ function ResultadoAmigo() {
       <Title>🎄 {dadosSorteio?.titulo || 'Amigo Secreto'} 🎅</Title>
 
       <SecretBox>
-        <h2>🎁 Seu amigo secreto é:</h2>
-        <div className="secret-name">
-          {amigoSecreto}
-        </div>
+        <h2>🎁 {dadosSorteio.nome ? `${dadosSorteio.nome}, seu` : 'Seu'} amigo secreto é:</h2>
+        {revelado ? (
+          <div className="secret-name">{amigoSecreto}</div>
+        ) : (
+          <RevealButton onClick={() => setRevelado(true)}>👀 Toque para revelar</RevealButton>
+        )}
         <p style={{ fontSize: '0.95rem', marginTop: '15px', opacity: 0.9 }}>
           Guarde esse segredo! 🤫
         </p>
       </SecretBox>
 
-      {dadosSorteio?.regras && (
-        <RulesSection>
-          <h3>📜 Regras do Amigo Secreto</h3>
-
-          <div className="value-info">
-            💰 {parseInt(dadosSorteio.valorLimite) === 0
-              ? 'Sem limite de valor para o presente'
-              : `Valor máximo: R$ ${dadosSorteio.valorLimite}`}
-          </div>
-
-          <p>{dadosSorteio.regras}</p>
-        </RulesSection>
-      )}
+      <RulesSection>
+        <h3>📜 Combinado</h3>
+        <div className="value-info">
+          💰 {!(parseInt(dadosSorteio.valorLimite, 10) > 0)
+            ? 'Sem limite de valor para o presente'
+            : `Valor máximo: R$ ${dadosSorteio.valorLimite}`}
+        </div>
+        {dadosSorteio.dataEvento && (
+          <div className="value-info">📅 Troca de presentes: {formatarData(dadosSorteio.dataEvento)}</div>
+        )}
+      </RulesSection>
 
       <InfoBox>
         💡 <strong>Dica:</strong> Salve este link para consultar depois!
