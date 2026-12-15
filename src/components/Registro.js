@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateRules } from '../services/geminiService';
+import { generateRules } from '../services/regrasService';
 import {
   Container,
   Title,

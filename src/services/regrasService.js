@@ -1,4 +1,4 @@
-// A chave da IA fica só no servidor (função /api/regras na Vercel).
+// A chave da IA (DeepSeek) fica só no servidor (função /api/regras na Vercel).
 // Antes ela ia junto com o site e qualquer pessoa podia copiá-la.
 
 const REGRAS_PADRAO = [

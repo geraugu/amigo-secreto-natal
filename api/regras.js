@@ -1,8 +1,8 @@
-// Função serverless da Vercel: gera as regras com o Gemini sem expor a chave.
-// Configure GEMINI_API_KEY nas variáveis de ambiente do projeto na Vercel.
+// Função serverless da Vercel: gera as regras com o DeepSeek sem expor a chave.
+// Configure DEEPSEEK_API_KEY nas variáveis de ambiente do projeto na Vercel.
 // Sem a chave, o site usa regras padrão e continua funcionando.
 
-const MODELO = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODELO = process.env.DEEPSEEK_MODEL || 'deepseek-flash';
 
 // Limite simples por IP para evitar abuso (vale por instância da função).
 const acessos = new Map();
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const chave = process.env.GEMINI_API_KEY;
+  const chave = process.env.DEEPSEEK_API_KEY;
   if (!chave) {
     res.status(503).json({ erro: 'IA não configurada' });
     return;
@@ -54,17 +54,23 @@ O texto deve incluir algumas regras criativas e bem-humoradas sobre a troca de p
 Mantenha o texto conciso, com no máximo 4 parágrafos curtos.`;
 
   try {
-    const resposta = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      }
-    );
-    if (!resposta.ok) throw new Error(`Gemini HTTP ${resposta.status}`);
+    const resposta = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` },
+      body: JSON.stringify({
+        model: MODELO,
+        messages: [
+          { role: 'system', content: 'Você escreve textos curtos e divertidos para grupos de WhatsApp no Brasil.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 1.2,
+        max_tokens: 800,
+        stream: false
+      })
+    });
+    if (!resposta.ok) throw new Error(`DeepSeek HTTP ${resposta.status}`);
     const dados = await resposta.json();
-    const texto = dados?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    const texto = dados?.choices?.[0]?.message?.content?.trim() || '';
     res.status(200).json({ texto });
   } catch (erro) {
     console.error(erro);

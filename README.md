@@ -67,7 +67,7 @@ Uma aplicação web moderna para organizar sorteios de Amigo Secreto de forma f�
    npm install
    ```
 
-3. (Opcional) Para a geração de regras com IA, defina `GEMINI_API_KEY` nas variáveis de
+3. (Opcional) Para a geração de regras com IA, defina `DEEPSEEK_API_KEY` nas variáveis de
    ambiente do projeto na Vercel. A chave fica só no servidor (`api/regras.js`).
    Sem ela, o site usa regras padrão.
 
@@ -85,7 +85,7 @@ Uma aplicação web moderna para organizar sorteios de Amigo Secreto de forma f�
 - **Vercel** - Hospedagem e função serverless da IA
 - **React Router** - Navegação entre páginas
 - **Styled Components** - Estilização CSS-in-JS
-- **Google Gemini AI** (gemini-2.5-flash) - Geração de regras com IA
+- **DeepSeek** (deepseek-flash) - Geração de regras com IA, chamada pelo servidor
 
 ## 🔒 Privacidade e Segurança
 
@@ -97,7 +97,8 @@ Uma aplicação web moderna para organizar sorteios de Amigo Secreto de forma f�
 
 ### v2.0.0 (Dez 2026)
 - 🚚 Saída do Firebase para a Vercel
-- 🔐 Chave do Gemini movida para o servidor. Antes ela ia junto com o site e foi usada por terceiros, o que levou o Google a suspender o projeto
+- 🤖 Regras com IA agora usam o DeepSeek, chamado só pelo servidor
+- 🔐 Chave da IA fora do site público. Antes ela ia junto com o site e foi usada por terceiros, o que levou o Google a suspender o projeto
 - 🗄️ Sem banco de dados: antes, abrir qualquer link baixava os sorteios de todo mundo
 - 👫 Grupos para casais não se tirarem
 - 💬 Envio direto pelo WhatsApp, data da troca, revelar ao tocar, rascunho salvo
